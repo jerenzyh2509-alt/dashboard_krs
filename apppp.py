@@ -6,7 +6,9 @@ import streamlit as st
 
 st.set_page_config(page_title="Dashboard KRS Informatika 2022–2024", layout="wide", initial_sidebar_state="expanded")
 
-FILE = "Rekap Pengisian KRS Informatika 2022-2024.xlsx"   # satu folder dengan file ini
+import os
+# pakai file anonim (aman untuk GitHub); kalau tidak ada, pakai file asli di komputer sendiri
+FILE = "data_krs_anonim.xlsx" if os.path.exists("data_krs_anonim.xlsx") else "Rekap Pengisian KRS Informatika 2022-2024.xlsx"
 JAM, IPS, IPK, SKS = "Jam Kuliah per Minggu", "IPS Semester Sebelumnya", "IPK Awal", "SKS Diambil"
 C_ANG = {"2022": "#E76F51", "2023": "#2A9D8F", "2024": "#6C7BFF"}
 C_SEM = {"Gasal": "#5B8DEF", "Genap": "#F2A33A"}
@@ -33,7 +35,7 @@ def load():
     d = d[d["Data Valid"] == "Ya"].copy()
     d["Sem"] = d["Semester"].str.split().str[0]
     d["Angkatan"] = d["Angkatan"].astype(str)
-    return d.drop(columns=["NIM", "Nama"])  # anonimisasi
+    return d.drop(columns=["NIM", "Nama"], errors="ignore")  # anonimisasi
 
 
 raw = load()
