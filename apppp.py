@@ -129,7 +129,7 @@ with tabs[1]:
         pk.columns = ["Beban", "n"]
         fig = px.pie(pk, names="Beban", values="n", hole=0.45, title="Proporsi mahasiswa menurut beban SKS",
                      color="Beban", color_discrete_map={"Ringan (≤ 12 SKS)": "#F2A33A", "Sedang (13–18 SKS)": "#5B8DEF", "Berat (≥ 19 SKS)": "#2A9D8F"})
-        fig.update_traces(textinfo="percent", textfont_size=20)
+        fig.update_traces(texttemplate="%{percent:.0%}", textfont_size=20)
         tampil(fig)
     ccr(f"Jam kuliah dihitung dari SKS yang diambil. Angkatan {' & '.join(hi)} rata-rata ±{f(mj.loc[hi, SKS].mean(), 0)} SKS.",
         f"Angkatan {lo} hanya ±{f(mj.loc[lo, SKS], 0)} SKS, kurang dari separuh angkatan lain.",
@@ -150,12 +150,12 @@ with tabs[2]:
         fig.update_xaxes(title="")
         fig.update_yaxes(range=[2.6, 4.0], title="")
         tampil(fig, 400)
-    with b:   # pie / donut segmen IPS
-        seg = pd.cut(d[IPS], [-1, 2, 3, 5], right=False, labels=["< 2,0", "2,0–3,0", "≥ 3,0"]).value_counts().reset_index()
-        seg.columns = ["Segmen IPS", "n"]
-        fig = px.pie(seg, names="Segmen IPS", values="n", hole=0.45, title="Proporsi mahasiswa menurut segmen IPS",
-                     color="Segmen IPS", color_discrete_map={"< 2,0": "#E63946", "2,0–3,0": "#F2A33A", "≥ 3,0": "#2A9D8F"})
-        fig.update_traces(textinfo="percent", textfont_size=20)
+    with b:   # pie / donut segmen (ikut pilihan IPS / IPK)
+        seg = pd.cut(d[col], [-1, 2, 3, 5], right=False, labels=["< 2,0", "2,0–3,0", "≥ 3,0"]).value_counts().reset_index()
+        seg.columns = ["Segmen", "n"]
+        fig = px.pie(seg, names="Segmen", values="n", hole=0.45, title=f"Proporsi mahasiswa menurut segmen {pilih}",
+                     color="Segmen", color_discrete_map={"< 2,0": "#E63946", "2,0–3,0": "#F2A33A", "≥ 3,0": "#2A9D8F"})
+        fig.update_traces(texttemplate="%{percent:.0%}", textfont_size=20)
         tampil(fig, 440)
     st.caption("Kolom Gasal = IPS Genap 2024/2025; kolom Genap = IPS Gasal 2025/2026.")
     t = lambda a_: f"{f(pv[(IPS, 'Gasal')][a_])} → {f(pv[(IPS, 'Genap')][a_])}"
