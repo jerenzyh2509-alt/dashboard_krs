@@ -120,11 +120,12 @@ with tabs[1]:
     a, b = st.columns(2)
     with a:   # diagram batang
         g = d.groupby("Angkatan", as_index=False)[JAM].mean()
-        fig = px.bar(g, x="Angkatan", y=JAM, color="Angkatan", color_discrete_map=C_ANG, text_auto=".0f",
+        fig = px.bar(g, x="Angkatan", y=JAM, color="Angkatan", color_discrete_map=C_ANG, text_auto=".1f",
                      title="Rata-rata jam kuliah per minggu")
         fig.update_layout(showlegend=False)
         fig.update_traces(textfont_size=22)
         fig.update_xaxes(type="category", title="")   # angkatan = kategori, bukan angka
+        fig.update_traces(hovertemplate="Angkatan %{x}<br>%{y:.1f} jam/minggu<extra></extra>")
         tampil(fig)
     with b:   # pie / donut
         kel = pd.cut(d[SKS], [-1, 12, 18, 100], labels=["Ringan (≤ 12 SKS)", "Sedang (13–18 SKS)", "Berat (≥ 19 SKS)"])
