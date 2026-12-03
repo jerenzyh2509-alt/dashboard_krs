@@ -145,9 +145,10 @@ with tabs[2]:
         col = IPS if pilih == "IPS" else IPK
         g = d.groupby(["Angkatan", "Sem"], as_index=False)[col].mean()
         lab = ({"Gasal": "IPS Genap 2024/25", "Genap": "IPS Gasal 2025/26"} if pilih == "IPS"
-               else {"Gasal": "IPK awal Gasal 25/26", "Genap": "IPK awal Genap 25/26"})
+               else {"Gasal": "IPK s.d. Genap 24/25", "Genap": "IPK s.d. Gasal 25/26"})
         g["Periode"] = g["Sem"].map(lab)          # label jelas: IPS itu milik semester mana
         g = g.rename(columns={col: pilih})
+        g[pilih] = g[pilih].round(2)
         fig = px.line(g, x="Periode", y=pilih, color="Angkatan", color_discrete_map=C_ANG, markers=True,
                       category_orders={"Periode": list(lab.values())}, title=f"Rata-rata {pilih} per angkatan")
         fig.update_traces(line_width=4, marker_size=12)
