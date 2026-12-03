@@ -181,11 +181,16 @@ with tabs[3]:
     tanya("Bagaimana hubungan antara IPS/IPK semester sebelumnya dan jam kuliah yang diambil pada tiap angkatan?")
     jawab(f"Di angkatan {' & '.join(besar)}, makin tinggi IPS makin banyak jam kuliah diambil. "
           f"Angkatan {', '.join(kecil) or '—'} datanya terlalu sedikit.")
+    st.markdown("**Cara membaca grafik kiri:** tiap titik = satu mahasiswa. Makin ke **kanan** = IPS makin tinggi, makin ke **atas** = "
+                "jam kuliah per minggu makin banyak. Garis putus-putus = arah tren tiap angkatan; kalau garis **naik ke kanan**, "
+                "mahasiswa ber-IPS tinggi cenderung mengambil lebih banyak jam kuliah.")
     a, b = st.columns([2, 1])
     with a:   # scatter plot
         fig = px.scatter(xf, x=IPS, y=JAM, color="Angkatan", color_discrete_map=C_ANG, opacity=0.75,
-                         title="Tiap titik = satu mahasiswa (garis putus-putus = tren)")
+                         title="Apakah IPS tinggi berarti jam kuliah lebih banyak?")
         fig.update_traces(marker_size=10)
+        fig.update_xaxes(title="IPS semester sebelumnya (makin ke kanan = makin tinggi)")
+        fig.update_yaxes(title="Jam kuliah per minggu")
         for a_ in sorted(xf["Angkatan"].unique()):
             x = xf[xf["Angkatan"] == a_]
             if len(x) > 2:
@@ -197,13 +202,24 @@ with tabs[3]:
     with b:   # diagram batang korelasi
         cr = cor.reset_index()
         cr["Kekuatan"] = ["data sedikit" if n < 40 else ("kuat" if abs(r) >= 0.6 else "sedang") for n, r in zip(cr["n"], cr["r"])]
-        fig = px.bar(cr, x="Angkatan", y="r", color="Angkatan", color_discrete_map=C_ANG, text=cr["r"].round(2).astype(str) + "<br>" + cr["Kekuatan"],
-                     title="Korelasi IPS–jam kuliah (r)")
+        fig = px.bar(cr, x="Angkatan", y="r", color="Angkatan", color_discrete_map=C_ANG, text=[f"{f(r_)}<br>{k_}" for r_, k_ in zip(cr["r"], cr["Kekuatan"])],
+                     title="Seberapa kuat hubungannya? (korelasi r)")
         fig.update_layout(showlegend=False)
         fig.update_yaxes(range=[-1, 1], title="")
         fig.update_xaxes(type="category", title="")
         fig.update_traces(textfont_size=15)
         tampil(fig, 440)
+    st.markdown("#### Apa itu korelasi (r)?")
+    st.caption("r adalah angka dari −1 sampai +1 yang menunjukkan seberapa kuat dua hal bergerak bersama.")
+    e1, e2, e3 = st.columns(3)
+    e1.markdown('<div class="kartu res"><b>r mendekati +1</b>IPS naik, jam kuliah ikut naik. Makin dekat ke 1, makin kuat.</div>', unsafe_allow_html=True)
+    e2.markdown('<div class="kartu cfl"><b>r mendekati 0</b>Tidak ada pola. IPS tidak banyak berkaitan dengan jam kuliah.</div>', unsafe_allow_html=True)
+    e3.markdown('<div class="kartu ctx"><b>r negatif</b>IPS naik, jam kuliah justru turun (berlawanan arah).</div>', unsafe_allow_html=True)
+    st.caption("Batas yang kami pakai: |r| ≥ 0,6 = kuat · 0,4–0,6 = sedang · < 0,4 = lemah. Angkatan dengan data < 40 baris tidak disimpulkan.")
+    if besar:
+        ex = besar[-1]
+        st.info(f"Contoh pada data ini: angkatan {ex} punya r = {f(cor.loc[ex, 'r'])}, artinya hubungan {'kuat' if abs(cor.loc[ex, 'r']) >= 0.6 else 'sedang'} — "
+                "mahasiswa ber-IPS tinggi cenderung mengambil lebih banyak jam kuliah. Ini hubungan, **bukan** bukti bahwa IPS yang menyebabkannya.")
     ccr("Jatah SKS umumnya mengikuti IPS semester sebelumnya.",
         "Angkatan " + " & ".join(besar) + " berkorelasi positif; angkatan " + (", ".join(kecil) or "—") + " hanya sedikit data.",
         "IPS tinggi berjalan dengan jam kuliah lebih banyak. Ini korelasi, bukan sebab-akibat.")
