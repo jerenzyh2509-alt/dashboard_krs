@@ -164,8 +164,12 @@ with tabs[2]:
         tampil(fig, 440)
     st.caption("IPS di KRS adalah IPS semester sebelumnya: KRS Gasal 2025/26 memuat IPS Genap 2024/25, KRS Genap 2025/26 memuat IPS Gasal 2025/26.")
     t = lambda a_: f"{f(pv[(IPS, 'Gasal')][a_])} → {f(pv[(IPS, 'Genap')][a_])}"
-    ccr("Membandingkan IPS dan IPK tiap angkatan dari Gasal ke Genap.",
-        "IPS: " + ", ".join(f"{a_} {t(a_)}" for a_ in pv.index) + ".",
+    dk = [pv[(IPK, "Genap")][a_] - pv[(IPK, "Gasal")][a_] for a_ in pv.index]
+    ipk_txt = (f"IPK naik di semua angkatan (+{f(min(dk))} s.d. +{f(max(dk))})." if all(x > 0 for x in dk)
+               else "IPK berubah tidak seragam antar angkatan.")
+    turun_txt = ", ".join(f"{a_} ({t(a_)})" for a_ in turun) or "—"
+    ccr("IPS dan IPK diambil dari KRS, yaitu nilai semester sebelumnya, lalu dibandingkan per angkatan.",
+        f"IPS angkatan {turun_txt} turun, padahal angkatan {' & '.join(naik) or '—'} naik. {ipk_txt}",
         f"Cek penyebab turunnya IPS angkatan {', '.join(turun) or '—'}; angkatan yang naik perlu dijaga.")
 
 # ================= 3. HUBUNGAN =================
