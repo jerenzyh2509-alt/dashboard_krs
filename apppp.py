@@ -35,7 +35,6 @@ def load():
     d = d[d["Data Valid"] == "Ya"].copy()
     d["Sem"] = d["Semester"].str.split().str[0]
     d["Angkatan"] = d["Angkatan"].astype(str)
-    d[JAM] = d[SKS] * 0.75   # 1 SKS = 45 menit/minggu = 0,75 jam/minggu (kolom jam di Excel dihitung ulang di sini)
     return d.drop(columns=["NIM", "Nama"], errors="ignore")  # anonimisasi
 
 
@@ -81,8 +80,7 @@ def tampil(fig, h=420):
 mj = base.groupby("Angkatan")[[JAM, SKS]].mean()
 lo = mj[JAM].idxmin()                                   # angkatan dengan jam paling sedikit
 hi = [a for a in mj.index if a != lo]
-jam_hi = f"{f(mj.loc[hi, JAM].min(), 1)}–{f(mj.loc[hi, JAM].max(), 1)}"
-jam_lo = f(mj.loc[lo, JAM], 1)
+jam_hi = f"{mj.loc[hi, JAM].min():.0f}–{mj.loc[hi, JAM].max():.0f}"
 pv = base.groupby(["Angkatan", "Sem"])[[IPS, IPK]].mean().unstack()
 naik = [a for a in pv.index if pv[(IPS, "Genap")][a] > pv[(IPS, "Gasal")][a]]
 turun = [a for a in pv.index if a not in naik]
@@ -94,7 +92,7 @@ kecil = cor[cor["n"] < 40].index.tolist()
 
 # ---------- judul + 3 angka utama ----------
 st.title("Dashboard Jam Kuliah vs IPS/IPK — Informatika 2022–2024")
-st.caption(f"Rekap KRS Gasal & Genap 2025/2026 · {len(d)} baris data (tanpa NIM/nama) · jam kuliah/minggu = SKS × 45 menit ÷ 60")
+st.caption(f"Rekap KRS Gasal & Genap 2025/2026 · {len(d)} baris data (tanpa NIM/nama) · jam kuliah = SKS × 45 menit ÷ 16 minggu")
 k = st.columns(3)
 k[0].metric("Rata-rata jam kuliah / minggu", f(d[JAM].mean(), 1))
 k[1].metric("Rata-rata SKS diambil", f(d[SKS].mean(), 1))
@@ -107,7 +105,7 @@ with tabs[0]:
     st.subheader("Jawaban singkat 3 pertanyaan analitik")
     a, b, c = st.columns(3)
     a.markdown(f'<div class="kartu ctx"><b>1 · Jam kuliah</b>Angkatan {" & ".join(hi)} ≈ {jam_hi} jam/minggu, '
-               f'angkatan {lo} hanya ≈ {jam_lo} jam.</div>', unsafe_allow_html=True)
+               f'angkatan {lo} hanya ≈ {f(mj.loc[lo, JAM], 0)} jam.</div>', unsafe_allow_html=True)
     b.markdown(f'<div class="kartu cfl"><b>2 · IPS & IPK</b>IPS naik di angkatan {", ".join(naik)}, turun di angkatan '
                f'{", ".join(turun) or "—"}. IPK naik di semua angkatan.</div>', unsafe_allow_html=True)
     c.markdown(f'<div class="kartu res"><b>3 · Hubungan</b>Di angkatan {" & ".join(besar)}, makin tinggi IPS '
@@ -116,11 +114,11 @@ with tabs[0]:
 # ================= 1. JAM KULIAH =================
 with tabs[1]:
     tanya("Bagaimana perbandingan rata-rata jam kuliah per minggu antar angkatan 2022, 2023, dan 2024?")
-    jawab(f"Angkatan {' & '.join(hi)} ≈ {jam_hi} jam/minggu, angkatan {lo} hanya ≈ {jam_lo} jam.")
+    jawab(f"Angkatan {' & '.join(hi)} ≈ {jam_hi} jam/minggu, angkatan {lo} hanya ≈ {f(mj.loc[lo, JAM], 0)} jam.")
     a, b = st.columns(2)
     with a:   # diagram batang
         g = d.groupby("Angkatan", as_index=False)[JAM].mean()
-        fig = px.bar(g, x="Angkatan", y=JAM, color="Angkatan", color_discrete_map=C_ANG, text_auto=".1f",
+        fig = px.bar(g, x="Angkatan", y=JAM, color="Angkatan", color_discrete_map=C_ANG, text_auto=".0f",
                      title="Rata-rata jam kuliah per minggu")
         fig.update_layout(showlegend=False)
         fig.update_traces(textfont_size=22)
@@ -146,8 +144,12 @@ with tabs[2]:
         pilih = st.radio("Tampilkan", ["IPS", "IPK"], horizontal=True)
         col = IPS if pilih == "IPS" else IPK
         g = d.groupby(["Angkatan", "Sem"], as_index=False)[col].mean()
-        fig = px.line(g, x="Sem", y=col, color="Angkatan", color_discrete_map=C_ANG, markers=True,
-                      category_orders={"Sem": ["Gasal", "Genap"]}, title=f"Rata-rata {pilih}: Gasal → Genap")
+        lab = ({"Gasal": "IPS Genap 2024/25", "Genap": "IPS Gasal 2025/26"} if pilih == "IPS"
+               else {"Gasal": "IPK awal Gasal 25/26", "Genap": "IPK awal Genap 25/26"})
+        g["Periode"] = g["Sem"].map(lab)          # label jelas: IPS itu milik semester mana
+        g = g.rename(columns={col: pilih})
+        fig = px.line(g, x="Periode", y=pilih, color="Angkatan", color_discrete_map=C_ANG, markers=True,
+                      category_orders={"Periode": list(lab.values())}, title=f"Rata-rata {pilih} per angkatan")
         fig.update_traces(line_width=4, marker_size=12)
         fig.update_xaxes(title="")
         fig.update_yaxes(range=[2.6, 4.0], title="")
@@ -159,7 +161,7 @@ with tabs[2]:
                      color="Segmen", color_discrete_map={"< 2,0": "#E63946", "2,0–3,0": "#F2A33A", "≥ 3,0": "#2A9D8F"})
         fig.update_traces(texttemplate="%{percent:.0%}", textfont_size=20)
         tampil(fig, 440)
-    st.caption("Kolom Gasal = IPS Genap 2024/2025; kolom Genap = IPS Gasal 2025/2026.")
+    st.caption("IPS di KRS adalah IPS semester sebelumnya: KRS Gasal 2025/26 memuat IPS Genap 2024/25, KRS Genap 2025/26 memuat IPS Gasal 2025/26.")
     t = lambda a_: f"{f(pv[(IPS, 'Gasal')][a_])} → {f(pv[(IPS, 'Genap')][a_])}"
     ccr("Membandingkan IPS dan IPK tiap angkatan dari Gasal ke Genap.",
         "IPS: " + ", ".join(f"{a_} {t(a_)}" for a_ in pv.index) + ".",
