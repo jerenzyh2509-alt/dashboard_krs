@@ -25,6 +25,10 @@ div[data-testid="stMetricValue"]{font-size:2.2rem}
 .ctx{background:rgba(91,141,239,.16);border:1px solid #5B8DEF}
 .cfl{background:rgba(242,163,58,.18);border:1px solid #F2A33A}
 .res{background:rgba(42,157,143,.18);border:1px solid #2A9D8F}
+.rek{border-radius:12px;padding:16px 22px;background:rgba(155,110,230,.15);border:1px solid #9B6EE6;font-size:1.1rem;line-height:1.55;margin-top:1.2rem}
+.rek b{font-size:1.25rem}
+.rek ul{margin:.3rem 0 0 1.1rem}
+.rek p{margin:.4rem 0}
 button[data-baseweb="tab"] p{font-size:1.1rem;font-weight:600}
 </style>""", unsafe_allow_html=True)
 
@@ -58,6 +62,11 @@ def f(x, n=2):
     return f"{x:.{n}f}".replace(".", ",")
 
 
+def rekomendasi(analisis, saran):
+    li = "".join(f"<li>{x}</li>" for x in saran)
+    st.markdown(f'<div class="rek"><b>💡 Analisis & Rekomendasi</b><p>{analisis}</p><ul>{li}</ul></div>', unsafe_allow_html=True)
+
+
 def tanya(t):
     st.markdown(f'<div class="tanya">❓ {t}</div>', unsafe_allow_html=True)
 
@@ -72,7 +81,7 @@ def ccr(c, k, r):
 
 
 def tampil(fig, h=420):
-    fig.update_layout(height=h, font_size=16, margin=dict(t=60, b=20, l=10, r=10),
+    fig.update_layout(height=h, font_size=16, margin=dict(t=85, b=20, l=10, r=10),
                       legend=dict(orientation="h", y=-0.2, title_text=""), title_font_size=20)
     st.plotly_chart(fig, use_container_width=True)
 
@@ -91,6 +100,10 @@ xf = d.dropna(subset=[IPS, JAM])         # untuk scatter (ikut filter)
 cor = pd.DataFrame([{"Angkatan": a, "n": len(g), "r": g[IPS].corr(g[JAM])} for a, g in xc.groupby("Angkatan")]).set_index("Angkatan")
 besar = cor[cor["n"] >= 40].index.tolist()
 kecil = cor[cor["n"] < 40].index.tolist()
+pct_berat = (base[SKS] >= 19).mean() * 100
+pct_ips_rendah = (base[IPS] < 3).mean() * 100
+n_risiko = int(((base[IPS] < 2) & (base[SKS] >= 19)).sum())
+r_txt = ", ".join(f"{a_} (r = {f(cor.loc[a_, 'r'])})" for a_ in besar)
 
 # ---------- judul + 3 angka utama ----------
 st.title("Dashboard Jam Kuliah vs IPS/IPK — Informatika 2022–2024")
@@ -112,6 +125,10 @@ with tabs[0]:
                f'{", ".join(turun) or "—"}. IPK naik di semua angkatan.</div>', unsafe_allow_html=True)
     c.markdown(f'<div class="kartu res"><b>3 · Hubungan</b>Di angkatan {" & ".join(besar)}, makin tinggi IPS '
                f'makin banyak jam kuliah diambil.</div>', unsafe_allow_html=True)
+    rekomendasi("Gambaran umum: beban kuliah angkatan " + " & ".join(hi) + f" jauh lebih tinggi daripada angkatan {lo}, dan IPS angkatan {', '.join(turun) or '—'} menurun.",
+                [f"Prodi menelusuri kenapa angkatan {lo} hanya mengambil ±{jam_lo} jam/minggu (sisa mata kuliah, tugas akhir, atau cuti).",
+                 f"Dosen wali mendampingi angkatan {', '.join(turun) or '—'} yang IPS-nya turun dan mahasiswa ber-IPS di bawah 3,0.",
+                 "Gunakan IPS semester sebelumnya sebagai salah satu bahan saran jumlah SKS saat KRS."])
 
 # ================= 1. JAM KULIAH =================
 with tabs[1]:
@@ -121,9 +138,9 @@ with tabs[1]:
     with a:   # diagram batang
         g = d.groupby("Angkatan", as_index=False)[JAM].mean()
         fig = px.bar(g, x="Angkatan", y=JAM, color="Angkatan", color_discrete_map=C_ANG, text_auto=".1f",
-                     title="Rata-rata jam kuliah per minggu")
+                     title="Rata-rata jam kuliah per minggu tiap angkatan<br><sup>Makin tinggi batang = makin banyak jam kuliah yang diambil</sup>")
         fig.update_layout(showlegend=False)
-        fig.update_traces(textfont_size=22)
+        fig.update_traces(textfont_size=22, textfont_color="white", textposition="inside")
         fig.update_xaxes(type="category", title="")   # angkatan = kategori, bukan angka
         fig.update_traces(hovertemplate="Angkatan %{x}<br>%{y:.1f} jam/minggu<extra></extra>")
         tampil(fig)
@@ -131,13 +148,17 @@ with tabs[1]:
         kel = pd.cut(d[SKS], [-1, 12, 18, 100], labels=["Ringan (≤ 12 SKS)", "Sedang (13–18 SKS)", "Berat (≥ 19 SKS)"])
         pk = kel.value_counts().reset_index()
         pk.columns = ["Beban", "n"]
-        fig = px.pie(pk, names="Beban", values="n", hole=0.45, title="Proporsi mahasiswa menurut beban SKS",
+        fig = px.pie(pk, names="Beban", values="n", hole=0.45, title="Proporsi mahasiswa menurut beban SKS<br><sup>Ringan ≤ 12 · Sedang 13–18 · Berat ≥ 19 SKS per semester</sup>",
                      color="Beban", color_discrete_map={"Ringan (≤ 12 SKS)": "#F2A33A", "Sedang (13–18 SKS)": "#5B8DEF", "Berat (≥ 19 SKS)": "#2A9D8F"})
-        fig.update_traces(texttemplate="%{percent:.0%}", textfont_size=20)
+        fig.update_traces(texttemplate="%{percent:.0%}", textfont_size=20, textfont_color="white", textposition="inside")
         tampil(fig)
     ccr(f"Jam kuliah dihitung dari SKS yang diambil. Angkatan {' & '.join(hi)} rata-rata ±{f(mj.loc[hi, SKS].mean(), 0)} SKS.",
         f"Angkatan {lo} hanya ±{f(mj.loc[lo, SKS], 0)} SKS, kurang dari separuh angkatan lain.",
         f"Beban normal ≈ {jam_hi} jam/minggu. Beban angkatan {lo} rendah, diduga sisa mata kuliah/TA (perlu konfirmasi prodi).")
+    rekomendasi(f"Sekitar {f(pct_berat, 0)}% mahasiswa mengambil beban berat (≥ 19 SKS). Angkatan {lo} didominasi beban ringan.",
+                [f"Konfirmasi ke prodi penyebab angkatan {lo} mengambil SKS sedikit, lalu pastikan tidak ada yang tertunda tanpa alasan.",
+                 f"Jadikan ≈ {jam_hi} jam/minggu sebagai acuan beban normal saat menyusun jadwal dan kapasitas kelas.",
+                 "Tetap pantau mahasiswa beban berat, terutama yang IPS-nya di bawah 3,0."])
 
 # ================= 2. IPS & IPK =================
 with tabs[2]:
@@ -154,7 +175,7 @@ with tabs[2]:
         g = g.rename(columns={col: pilih})
         g[pilih] = g[pilih].round(2)
         fig = px.line(g, x="Periode", y=pilih, color="Angkatan", color_discrete_map=C_ANG, markers=True,
-                      category_orders={"Periode": list(lab.values())}, title=f"Rata-rata {pilih} per angkatan")
+                      category_orders={"Periode": list(lab.values())}, title=f"Perubahan rata-rata {pilih} tiap angkatan<br><sup>Garis naik = {pilih} membaik, garis turun = {pilih} memburuk</sup>")
         fig.update_traces(line_width=4, marker_size=12)
         fig.update_xaxes(title="")
         fig.update_yaxes(range=[2.6, 4.0], title="")
@@ -162,9 +183,9 @@ with tabs[2]:
     with b:   # pie / donut segmen (ikut pilihan IPS / IPK)
         seg = pd.cut(d[col], [-1, 2, 3, 5], right=False, labels=["< 2,0", "2,0–3,0", "≥ 3,0"]).value_counts().reset_index()
         seg.columns = ["Segmen", "n"]
-        fig = px.pie(seg, names="Segmen", values="n", hole=0.45, title=f"Proporsi mahasiswa menurut segmen {pilih}",
+        fig = px.pie(seg, names="Segmen", values="n", hole=0.45, title=f"Komposisi mahasiswa menurut {pilih}<br><sup>Persentase mahasiswa: kurang dari 2,0 · 2,0–3,0 · 3,0 ke atas</sup>",
                      color="Segmen", color_discrete_map={"< 2,0": "#E63946", "2,0–3,0": "#F2A33A", "≥ 3,0": "#2A9D8F"})
-        fig.update_traces(texttemplate="%{percent:.0%}", textfont_size=20)
+        fig.update_traces(texttemplate="%{percent:.0%}", textfont_size=20, textfont_color="white", textposition="inside")
         tampil(fig, 440)
     st.caption("IPS di KRS adalah IPS semester sebelumnya: KRS Gasal 2025/26 memuat IPS Genap 2024/25, KRS Genap 2025/26 memuat IPS Gasal 2025/26.")
     t = lambda a_: f"{f(pv[(IPS, 'Gasal')][a_])} → {f(pv[(IPS, 'Genap')][a_])}"
@@ -175,6 +196,11 @@ with tabs[2]:
     ccr("IPS dan IPK diambil dari KRS, yaitu nilai semester sebelumnya, lalu dibandingkan per angkatan.",
         f"IPS angkatan {turun_txt} turun, padahal angkatan {' & '.join(naik) or '—'} naik. {ipk_txt}",
         f"Cek penyebab turunnya IPS angkatan {', '.join(turun) or '—'}; angkatan yang naik perlu dijaga.")
+    rekomendasi(f"IPS naik di angkatan {', '.join(naik) or '—'} dan turun di angkatan {', '.join(turun) or '—'}. IPK naik di semua angkatan. "
+                f"Sekitar {f(pct_ips_rendah, 0)}% mahasiswa ber-IPS di bawah 3,0.",
+                [f"Telusuri penyebab turunnya IPS angkatan {', '.join(turun) or '—'} (mis. mata kuliah semester akhir/TA); datanya sedikit, jadi perlu dikonfirmasi.",
+                 "Dosen wali memberi pendampingan khusus bagi mahasiswa ber-IPS di bawah 3,0, terutama yang di bawah 2,0.",
+                 f"Pertahankan dan dokumentasikan praktik baik di angkatan {', '.join(naik) or '—'} yang IPS-nya naik."])
 
 # ================= 3. HUBUNGAN =================
 with tabs[3]:
@@ -187,7 +213,7 @@ with tabs[3]:
     a, b = st.columns([2, 1])
     with a:   # scatter plot
         fig = px.scatter(xf, x=IPS, y=JAM, color="Angkatan", color_discrete_map=C_ANG, opacity=0.75,
-                         title="Apakah IPS tinggi berarti jam kuliah lebih banyak?")
+                         title="Apakah IPS tinggi berarti jam kuliah lebih banyak?<br><sup>Satu titik = satu mahasiswa · garis putus-putus = arah tren tiap angkatan</sup>")
         fig.update_traces(marker_size=10)
         fig.update_xaxes(title="IPS semester sebelumnya (makin ke kanan = makin tinggi)")
         fig.update_yaxes(title="Jam kuliah per minggu")
@@ -203,11 +229,11 @@ with tabs[3]:
         cr = cor.reset_index()
         cr["Kekuatan"] = ["data sedikit" if n < 40 else ("kuat" if abs(r) >= 0.6 else "sedang") for n, r in zip(cr["n"], cr["r"])]
         fig = px.bar(cr, x="Angkatan", y="r", color="Angkatan", color_discrete_map=C_ANG, text=[f"{f(r_)}<br>{k_}" for r_, k_ in zip(cr["r"], cr["Kekuatan"])],
-                     title="Seberapa kuat hubungannya? (korelasi r)")
+                     title="Seberapa kuat hubungan IPS dan jam kuliah?<br><sup>Nilai korelasi (r) tiap angkatan, dari −1 sampai +1</sup>")
         fig.update_layout(showlegend=False)
         fig.update_yaxes(range=[-1, 1], title="")
         fig.update_xaxes(type="category", title="")
-        fig.update_traces(textfont_size=15)
+        fig.update_traces(textfont_size=15, textfont_color="white", textposition="inside", constraintext="none")
         tampil(fig, 440)
     st.markdown("#### Apa itu korelasi (r)?")
     st.caption("r adalah angka dari −1 sampai +1 yang menunjukkan seberapa kuat dua hal bergerak bersama.")
@@ -223,3 +249,8 @@ with tabs[3]:
     ccr("Jatah SKS umumnya mengikuti IPS semester sebelumnya.",
         "Angkatan " + " & ".join(besar) + " berkorelasi positif; angkatan " + (", ".join(kecil) or "—") + " hanya sedikit data.",
         "IPS tinggi berjalan dengan jam kuliah lebih banyak. Ini korelasi, bukan sebab-akibat.")
+    rekomendasi(f"Hubungan IPS dan jam kuliah kuat pada angkatan {r_txt}. Angkatan {', '.join(kecil) or '—'} datanya terlalu sedikit untuk disimpulkan.",
+                ["Dosen wali dapat memakai IPS sebagai salah satu pertimbangan saran SKS, tetapi bukan satu-satunya dasar.",
+                 (f"Tinjau {n_risiko} baris mahasiswa ber-IPS di bawah 2,0 yang mengambil ≥ 19 SKS: bebannya mungkin terlalu berat." if n_risiko
+                  else "Tidak ada mahasiswa ber-IPS di bawah 2,0 yang mengambil ≥ 19 SKS, jadi tidak ada beban berlebih yang menonjol."),
+                 "Untuk kesimpulan lebih kuat, tambahkan data beberapa semester lagi dan lengkapi angkatan 2022."])
