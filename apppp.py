@@ -80,8 +80,8 @@ def ccr(c, k, r):
         col.markdown(f'<div class="kartu {cls}"><b>{j}</b>{isi}</div>', unsafe_allow_html=True)
 
 
-def tampil(fig, h=420):
-    fig.update_layout(height=h, font_size=16, margin=dict(t=85, b=20, l=10, r=10),
+def tampil(fig, h=420, top=85):
+    fig.update_layout(height=h, font_size=16, margin=dict(t=top, b=20, l=10, r=10),
                       legend=dict(orientation="h", y=-0.2, title_text=""), title_font_size=20)
     st.plotly_chart(fig, use_container_width=True)
 
@@ -103,6 +103,13 @@ kecil = cor[cor["n"] < 40].index.tolist()
 pct_berat = (base[SKS] >= 19).mean() * 100
 pct_ips_rendah = (base[IPS] < 3).mean() * 100
 n_risiko = int(((base[IPS] < 2) & (base[SKS] >= 19)).sum())
+def kategori(r):
+    """Skala interpretasi koefisien korelasi (pedoman yang umum dipakai, mis. Sugiyono)."""
+    r = abs(r)
+    return "sangat lemah" if r < 0.2 else "lemah" if r < 0.4 else "sedang" if r < 0.6 else "kuat" if r < 0.8 else "sangat kuat"
+
+
+kat_besar = kategori(cor.loc[besar, "r"].abs().min()) if besar else "—"
 r_txt = ", ".join(f"{a_} (r = {f(cor.loc[a_, 'r'])})" for a_ in besar)
 
 # ---------- judul + 3 angka utama ----------
@@ -227,29 +234,29 @@ with tabs[3]:
         tampil(fig, 440)
     with b:   # diagram batang korelasi
         cr = cor.reset_index()
-        cr["Kekuatan"] = ["data sedikit" if n < 40 else ("kuat" if abs(r) >= 0.6 else "sedang") for n, r in zip(cr["n"], cr["r"])]
+        cr["Kekuatan"] = ["data sedikit" if n < 40 else kategori(r) for n, r in zip(cr["n"], cr["r"])]
         fig = px.bar(cr, x="Angkatan", y="r", color="Angkatan", color_discrete_map=C_ANG, text=[f"{f(r_)}<br>{k_}" for r_, k_ in zip(cr["r"], cr["Kekuatan"])],
-                     title="Seberapa kuat hubungan IPS dan jam kuliah?<br><sup>Nilai korelasi (r) tiap angkatan, dari −1 sampai +1</sup>")
+                     title="Seberapa kuat hubungan<br>IPS dan jam kuliah?<br><sup>Korelasi (r) tiap angkatan, −1 sampai +1</sup>")
         fig.update_layout(showlegend=False)
         fig.update_yaxes(range=[-1, 1], title="")
         fig.update_xaxes(type="category", title="")
         fig.update_traces(textfont_size=15, textfont_color="white", textposition="inside", constraintext="none")
-        tampil(fig, 440)
+        tampil(fig, 440, top=125)
     st.markdown("#### Apa itu korelasi (r)?")
     st.caption("r adalah angka dari −1 sampai +1 yang menunjukkan seberapa kuat dua hal bergerak bersama.")
     e1, e2, e3 = st.columns(3)
     e1.markdown('<div class="kartu res"><b>r mendekati +1</b>IPS naik, jam kuliah ikut naik. Makin dekat ke 1, makin kuat.</div>', unsafe_allow_html=True)
     e2.markdown('<div class="kartu cfl"><b>r mendekati 0</b>Tidak ada pola. IPS tidak banyak berkaitan dengan jam kuliah.</div>', unsafe_allow_html=True)
     e3.markdown('<div class="kartu ctx"><b>r negatif</b>IPS naik, jam kuliah justru turun (berlawanan arah).</div>', unsafe_allow_html=True)
-    st.caption("Batas yang kami pakai: |r| ≥ 0,6 = kuat · 0,4–0,6 = sedang · < 0,4 = lemah. Angkatan dengan data < 40 baris tidak disimpulkan.")
+    st.caption("Skala yang dipakai: 0,00–0,19 sangat lemah · 0,20–0,39 lemah · 0,40–0,59 sedang · 0,60–0,79 kuat · 0,80–1,00 sangat kuat (nilai negatif dibaca sama, arahnya berlawanan). Angkatan dengan data < 40 baris tidak disimpulkan.")
     if besar:
         ex = besar[-1]
-        st.info(f"Contoh pada data ini: angkatan {ex} punya r = {f(cor.loc[ex, 'r'])}, artinya hubungan {'kuat' if abs(cor.loc[ex, 'r']) >= 0.6 else 'sedang'} — "
+        st.info(f"Contoh pada data ini: angkatan {ex} punya r = {f(cor.loc[ex, 'r'])}, artinya hubungan {kategori(cor.loc[ex, 'r'])} — "
                 "mahasiswa ber-IPS tinggi cenderung mengambil lebih banyak jam kuliah. Ini hubungan, **bukan** bukti bahwa IPS yang menyebabkannya.")
     ccr("Jatah SKS umumnya mengikuti IPS semester sebelumnya.",
         "Angkatan " + " & ".join(besar) + " berkorelasi positif; angkatan " + (", ".join(kecil) or "—") + " hanya sedikit data.",
         "IPS tinggi berjalan dengan jam kuliah lebih banyak. Ini korelasi, bukan sebab-akibat.")
-    rekomendasi(f"Hubungan IPS dan jam kuliah kuat pada angkatan {r_txt}. Angkatan {', '.join(kecil) or '—'} datanya terlalu sedikit untuk disimpulkan.",
+    rekomendasi(f"Hubungan IPS dan jam kuliah tergolong {kat_besar} pada angkatan {r_txt}. Angkatan {', '.join(kecil) or '—'} datanya terlalu sedikit untuk disimpulkan.",
                 ["Dosen wali dapat memakai IPS sebagai salah satu pertimbangan saran SKS, tetapi bukan satu-satunya dasar.",
                  (f"Tinjau {n_risiko} baris mahasiswa ber-IPS di bawah 2,0 yang mengambil ≥ 19 SKS: bebannya mungkin terlalu berat." if n_risiko
                   else "Tidak ada mahasiswa ber-IPS di bawah 2,0 yang mengambil ≥ 19 SKS, jadi tidak ada beban berlebih yang menonjol."),
