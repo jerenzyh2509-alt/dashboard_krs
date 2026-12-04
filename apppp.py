@@ -48,10 +48,11 @@ raw = load()
 st.sidebar.header("Filter")
 angk = st.sidebar.multiselect("Angkatan", sorted(raw["Angkatan"].unique()), default=sorted(raw["Angkatan"].unique()))
 sem = st.sidebar.multiselect("Semester", ["Gasal", "Genap"], default=["Gasal", "Genap"])
-bersih = st.sidebar.checkbox("Buang data tidak wajar", value=True,
-                             help="Membuang baris IPS = 0 dan SKS diambil > Max SKS (kemungkinan salah transkrip).")
+bersih = st.sidebar.checkbox("Buang data tidak wajar", value=False,
+                             help="Mati (bawaan): memakai semua data valid apa adanya. Nyala: membuang baris IPS = 0 dan baris SKS diambil > Max SKS.")
 base = raw[(raw[IPS] > 0) & ~(raw[SKS] > raw["Max SKS"])] if bersih else raw   # dasar untuk teks jawaban
 d = base[base["Angkatan"].isin(angk) & base["Sem"].isin(sem)]                  # data untuk grafik (ikut filter)
+st.sidebar.caption(f"{len(raw) - len(base)} baris tidak wajar dibuang." if bersih else "Semua data valid dipakai (termasuk baris tidak wajar).")
 st.sidebar.caption("Filter mengubah grafik dan angka di atas. Teks jawaban tetap membandingkan semua angkatan.")
 if d.empty:
     st.warning("Tidak ada data untuk filter ini. Pilih minimal satu angkatan dan satu semester.")
@@ -109,7 +110,11 @@ def kategori(r):
     return "sangat lemah" if r < 0.2 else "lemah" if r < 0.4 else "sedang" if r < 0.6 else "kuat" if r < 0.8 else "sangat kuat"
 
 
-kat_besar = kategori(cor.loc[besar, "r"].abs().min()) if besar else "—"
+if besar:
+    _k1, _k2 = kategori(cor.loc[besar, "r"].abs().min()), kategori(cor.loc[besar, "r"].abs().max())
+    kat_besar = _k1 if _k1 == _k2 else f"{_k1} hingga {_k2}"
+else:
+    kat_besar = "—"
 r_txt = ", ".join(f"{a_} (r = {f(cor.loc[a_, 'r'])})" for a_ in besar)
 
 # ---------- judul + 3 angka utama ----------
